@@ -42,6 +42,31 @@ contract GameTest is Test {
         vm.stopPrank();
     }
 
+    function testClaimThroneFailsDueToInvertedRequire() public{
+        //Initial state: No King yet (address(0))
+        assertEq(game.currentKing(),address(0));
+
+        vm.prank(player1);
+        vm.expectRevert("Game: You are already the king. No need to re-claim.");  //Proof: Wrong revert message for non-king
+        game.claimThrone{value: INITIAL_CLAIM_FEE}();
+
+        // Assert state unchanged (DoS: Game stuck, no progress)
+        assertEq(game.currentKing(), address(0));
+        assertEq(game.pot(), 0);
+        assertEq(game.totalClaims(), 0);
+
+        // Even overpay doesn't work (edge: msg.value >= ok, but require blocks)
+        vm.prank(player1);
+        vm.expectRevert("Game: You are already the king. No need to re-claim.");
+        game.claimThrone{value: INITIAL_CLAIM_FEE + 0.01 ether}();
+
+        // Multi-player edge: Player2 also fails
+        vm.prank(player2);
+        vm.expectRevert("Game: You are already the king. No need to re-claim.");
+        game.claimThrone{value: INITIAL_CLAIM_FEE}();
+
+    }
+
     function testConstructor_RevertInvalidGracePeriod() public {
         vm.expectRevert("Game: Grace period must be greater than zero.");
         new Game(INITIAL_CLAIM_FEE, 0, FEE_INCREASE_PERCENTAGE, PLATFORM_FEE_PERCENTAGE);
